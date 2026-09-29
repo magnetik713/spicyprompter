@@ -58,7 +58,9 @@ const FORBIDDEN_CONTENT = [
 const TEXT_EXT = /\.(js|ejs|json|md|css|bat|txt|html|yml|yaml)$/i;
 
 const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-release-'));
-const outFile = path.join(ROOT, '..', `spicyprompter-v${version}.zip`);
+// /tmp is where gumroad-release.ps1 scp's the zip from; see the release
+// checklist in obsidian (Reference/spicyprompter-release-build).
+const outFile = path.join('/tmp', `spicyprompter-v${version}.zip`);
 
 function sh(cmd, args, opts = {}) {
   return execFileSync(cmd, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'], ...opts });
