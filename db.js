@@ -33,6 +33,18 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 const db = new Database(DB_PATH);
+
+// A one-time data correction. These are migrations, not seed data: running them
+// from inside the SEED_VERSION gate meant every release re-applied them and
+// undid whatever the user had changed since. Completion is recorded in config
+// so each runs exactly once, ever.
+function runOnce(key, fn) {
+  const done = db.prepare('SELECT value FROM config WHERE key=?').get(key);
+  if (done && done.value === '1') return;
+  try { fn(); } catch (e) { console.error(key + ' skipped:', e.message); return; }
+  db.prepare('INSERT OR REPLACE INTO config (key,value) VALUES (?,?)').run(key, '1');
+}
+
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
@@ -138,17 +150,25 @@ try {
     try { db.exec('ALTER TABLE llm_categories ADD COLUMN ' + col); } catch (e) {}
   }
   // Seed on a fresh install, and top up when the shipped seed gains entries.
-  // Bump SEED_VERSION whenever categories-seed.json changes: the top-up then
-  // runs once per release rather than on every start, so a built-in category
-  // the user deleted stays deleted until the next bump. INSERT OR IGNORE means
-  // categories the user has edited are never overwritten.
-  const SEED_VERSION = '6';
+  // Bump SEED_VERSION whenever categories-seed.json changes, so the top-up runs
+  // once per release rather than on every start. INSERT OR IGNORE means a
+  // category the user edited is never overwritten, and config.deleted_categories
+  // means one they deleted is not reinstated — a bump used to bring it back.
+  const SEED_VERSION = '7';
   const count = db.prepare('SELECT COUNT(*) as n FROM llm_categories').get().n;
   const seenSeed = (db.prepare('SELECT value FROM config WHERE key=?').get('categories_seed_version') || {}).value;
   if (count === 0 || seenSeed !== SEED_VERSION) {
     const path = require('path');
     const fs = require('fs');
     const seedPath = path.join(__dirname, 'data', 'categories-seed.json');
+    // Built-in categories the user deleted must not reappear on a seed bump.
+    // The delete route records them; see routes/prompts.js. Declared out here
+    // because the flag backfill below reads it too.
+    let skipNames = new Set();
+    try {
+      const delRow = db.prepare('SELECT value FROM config WHERE key=?').get('deleted_categories');
+      if (delRow && delRow.value) skipNames = new Set(JSON.parse(delRow.value));
+    } catch (e) { /* malformed list: seed everything rather than nothing */ }
     if (fs.existsSync(seedPath)) {
       const rows = JSON.parse(fs.readFileSync(seedPath, 'utf8'));
       const ins = db.prepare(
@@ -156,13 +176,6 @@ try {
         '(name,label,subjects,settings,clothing,styles,lighting,emphasis,type,mode,solo_compatible,ff_only,multi_required) ' +
         'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
       );
-      // Built-in categories the user deleted must not reappear on a seed bump.
-      // The delete route records them; see routes/prompts.js.
-      let skipNames = new Set();
-      try {
-        const delRow = db.prepare('SELECT value FROM config WHERE key=?').get('deleted_categories');
-        if (delRow && delRow.value) skipNames = new Set(JSON.parse(delRow.value));
-      } catch (e) { /* malformed list: seed everything rather than nothing */ }
       const insertAll = db.transaction(function(rows) {
         for (const r of rows) {
           if (skipNames.has(r.name)) continue;
@@ -180,7 +193,7 @@ try {
     // has NULL/0 regardless of what the seed intends. Apply the seed's values
     // once. Safe because nothing could edit them before the category editor
     // gained these fields; from here on the user's choice is preserved.
-    try {
+    runOnce('migr_category_flags', function () {
       const backfill = db.prepare('UPDATE llm_categories SET mode=?, solo_compatible=?, ff_only=?, multi_required=? WHERE name=?');
       const backfillAll = db.transaction(function(rows) {
         for (const r of rows) {
@@ -192,14 +205,14 @@ try {
       const fs2 = require('fs');
       const sp = path2.join(__dirname, 'data', 'categories-seed.json');
       if (fs2.existsSync(sp)) backfillAll(JSON.parse(fs2.readFileSync(sp, 'utf8')));
-    } catch (e) { console.error('category flag backfill skipped:', e.message); }
+    });
     // Clothing values used to carry a location ("topless in bed"). Once
     // padPool() mixes generic settings into a themed category, that contradicts
     // the setting — "stands on a living room sofa ... Topless in bed". The
     // setting owns location now. INSERT OR IGNORE above cannot correct a row
     // that already exists, so rewrite the shipped values once. Matching the
     // exact old token means a value the user edited themselves is left alone.
-    try {
+    runOnce('migr_clothing_location', function () {
       const LOCATION_CLOTHING_FIX = {
         pool:     [['fully nude in pool', 'fully nude']],
         office:   [['topless in office', 'topless'], ['nude at desk', 'nude']],
@@ -228,10 +241,12 @@ try {
         }
       });
       fixCloth();
-    } catch (e) { console.error('clothing location fix skipped:', e.message); }
-    const retype = db.prepare("UPDATE llm_categories SET type='lighting' WHERE name=? AND type='style'");
-    for (const n of ['candlelight','golden_hour','low_key','natural_window','neon_light','studio_flash'])
-      retype.run(n);
+    });
+    runOnce('migr_lighting_retype', function () {
+      const retype = db.prepare("UPDATE llm_categories SET type='lighting' WHERE name=? AND type='style'");
+      for (const n of ['candlelight','golden_hour','low_key','natural_window','neon_light','studio_flash'])
+        retype.run(n);
+    });
     db.prepare('INSERT OR REPLACE INTO config (key,value) VALUES (?,?)').run('categories_seed_version', SEED_VERSION);
   }
 } catch (e) { console.error('llm_categories init error:', e.message); }
@@ -240,7 +255,7 @@ try {
 // but left the existing rows behind, so any preset saved before that release
 // stopped appearing in the dropdown. Move them across. A preset of the same
 // name already saved under the new type wins, so nothing is overwritten.
-try {
+runOnce('migr_dataset_presets', function () {
   const orphans = db.prepare("SELECT id, name FROM presets WHERE type='dataset'").all();
   if (orphans.length) {
     const clash = db.prepare("SELECT 1 FROM presets WHERE type='sp_dataset' AND name=?");
@@ -249,6 +264,6 @@ try {
       for (const r of rows) if (!clash.get(r.name)) move.run(r.id);
     })(orphans);
   }
-} catch (e) { console.error('dataset preset migration skipped:', e.message); }
+});
 
 module.exports = db;

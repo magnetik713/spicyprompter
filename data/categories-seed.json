@@ -1005,21 +1005,6 @@
     "multi_required": 0
   },
   {
-    "name": "interracial",
-    "label": "Interracial \u2014 cross-ethnic pairing, contrast emphasis",
-    "subjects": null,
-    "settings": null,
-    "clothing": null,
-    "styles": null,
-    "lighting": null,
-    "emphasis": "Interracial scene. Emphasize the visual contrast between partners skin tones. Describe the pairing explicitly, highlight the ethnic contrast as a visual element throughout.",
-    "type": "theme",
-    "mode": "all",
-    "solo_compatible": 0,
-    "ff_only": 0,
-    "multi_required": 0
-  },
-  {
     "name": "italian",
     "label": "Italian / Mediterranean",
     "subjects": null,
@@ -2334,21 +2319,6 @@
     "lighting": "natural window light|studio softbox lighting|candlelight",
     "emphasis": "Titfuck / paizuri scene. Man between large breasts. Explicit, graphic detail. Describe act and position.",
     "type": "act",
-    "mode": "all",
-    "solo_compatible": 0,
-    "ff_only": 0,
-    "multi_required": 0
-  },
-  {
-    "name": "trans",
-    "label": "Trans \u2014 trans woman, explicit, nude",
-    "subjects": "trans woman in her 20s|trans woman in her 30s",
-    "settings": null,
-    "clothing": "fully nude|in lingerie|topless|partially undressed",
-    "styles": "editorial photography|intimate photography|candid photography",
-    "lighting": "natural window light|studio softbox lighting|candlelight",
-    "emphasis": "Trans woman subject. Explicit nudity. Describe body with full explicit detail including pre-op anatomy if relevant.",
-    "type": "body_type",
     "mode": "all",
     "solo_compatible": 0,
     "ff_only": 0,
