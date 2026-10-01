@@ -156,10 +156,19 @@ try {
         '(name,label,subjects,settings,clothing,styles,lighting,emphasis,type,mode,solo_compatible,ff_only,multi_required) ' +
         'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
       );
+      // Built-in categories the user deleted must not reappear on a seed bump.
+      // The delete route records them; see routes/prompts.js.
+      let skipNames = new Set();
+      try {
+        const delRow = db.prepare('SELECT value FROM config WHERE key=?').get('deleted_categories');
+        if (delRow && delRow.value) skipNames = new Set(JSON.parse(delRow.value));
+      } catch (e) { /* malformed list: seed everything rather than nothing */ }
       const insertAll = db.transaction(function(rows) {
-        for (const r of rows)
+        for (const r of rows) {
+          if (skipNames.has(r.name)) continue;
           ins.run(r.name, r.label, r.subjects||'', r.settings||'', r.clothing||'', r.styles||'', r.lighting||'', r.emphasis, r.type||'scene',
                   r.mode||'all', r.solo_compatible?1:0, r.ff_only?1:0, r.multi_required?1:0);
+        }
       });
       insertAll(rows);
     }
@@ -174,8 +183,10 @@ try {
     try {
       const backfill = db.prepare('UPDATE llm_categories SET mode=?, solo_compatible=?, ff_only=?, multi_required=? WHERE name=?');
       const backfillAll = db.transaction(function(rows) {
-        for (const r of rows)
+        for (const r of rows) {
+          if (skipNames.has(r.name)) continue;
           backfill.run(r.mode || 'all', r.solo_compatible ? 1 : 0, r.ff_only ? 1 : 0, r.multi_required ? 1 : 0, r.name);
+        }
       });
       const path2 = require('path');
       const fs2 = require('fs');

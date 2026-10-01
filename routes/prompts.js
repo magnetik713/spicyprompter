@@ -848,11 +848,39 @@ router.post('/categories', (req, res) => {
       slug, label, cleanCatType(type), cleanCatMode(mode),
       flag(req.body.solo_compatible), flag(req.body.ff_only), flag(req.body.multi_required),
       subjects || null, settings || null, clothing || null, styles || null, lighting || null, emphasis);
+  forgetDeletedCategory(slug);
   res.redirect('/prompts/categories');
 });
 
+// Deleting a built-in category has to outlive the next seed top-up, which
+// otherwise reinstates it. db.js skips anything named in this list.
+function rememberDeletedCategory(name) {
+  let list = [];
+  try {
+    const row = db.prepare('SELECT value FROM config WHERE key=?').get('deleted_categories');
+    if (row && row.value) list = JSON.parse(row.value);
+  } catch (e) { list = []; }
+  if (!list.includes(name)) {
+    list.push(name);
+    db.prepare('INSERT OR REPLACE INTO config (key,value) VALUES (?,?)')
+      .run('deleted_categories', JSON.stringify(list));
+  }
+}
+
+function forgetDeletedCategory(name) {
+  try {
+    const row = db.prepare('SELECT value FROM config WHERE key=?').get('deleted_categories');
+    if (!row || !row.value) return;
+    const list = JSON.parse(row.value).filter(n => n !== name);
+    db.prepare('INSERT OR REPLACE INTO config (key,value) VALUES (?,?)')
+      .run('deleted_categories', JSON.stringify(list));
+  } catch (e) { /* nothing recorded */ }
+}
+
 router.post('/categories/:id/delete', (req, res) => {
   if (!cfg.isPaid()) return res.redirect('/prompts/categories?locked=1');
+  const row = db.prepare('SELECT name FROM llm_categories WHERE id = ?').get(req.params.id);
+  if (row) rememberDeletedCategory(row.name);
   db.prepare('DELETE FROM llm_categories WHERE id = ?').run(req.params.id);
   res.redirect('/prompts/categories');
 });
