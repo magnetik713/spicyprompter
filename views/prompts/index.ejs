@@ -601,6 +601,10 @@ async function pollComfy(btn, promptId, attempts) {
       btn.textContent = '✗'; btn.classList.remove('running'); btn.classList.add('err');
       btn.title = 'Generation failed';
       btn.disabled = false;
+    } else if (d.status === 'lost') {
+      btn.textContent = '?'; btn.classList.remove('running');
+      btn.title = 'ComfyUI stopped, result unknown. Check the ComfyUI output folder.';
+      btn.disabled = false;
     } else {
       pollComfy(btn, promptId, attempts + 1);
     }

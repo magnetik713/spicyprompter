@@ -728,6 +728,11 @@ router.get('/api/comfyui/status', async (req, res) => {
     if (pending) return res.json({ status: 'pending' });
 
     const hr = await fetch(`http://${comfyHost}:${comfyPort}/history/${id}`);
+    if (hr.status === 503) {
+      // ComfyUI stopped: its in-memory history (and this job's result) is gone
+      db.prepare('UPDATE prompts SET comfy_prompt_id=NULL WHERE comfy_prompt_id=?').run(id);
+      return res.json({ status: 'lost' });
+    }
     const h  = await hr.json();
     if (h[id]) {
       const job = h[id];
