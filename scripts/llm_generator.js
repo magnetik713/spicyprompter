@@ -40,7 +40,7 @@ const HAIR_LENGTH_POOL = ['short', 'medium_length', 'long', 'very_long'];
 const HAIR_STYLE_POOL = ['straight', 'wavy', 'curly', 'braids', 'ponytail', 'pigtails', 'messy_bun', 'updo', 'bangs', 'afro', 'locs', 'slicked_back'];
 const HAIR_STYLE_DESC = {
   ponytail: 'hair tied back in a single ponytail',
-  pigtails: 'hair in two pigtails, one on each side of the head',
+  pigtails: 'hair in two loose pigtails (not braided), one on each side of the head',
   messy_bun: 'hair pulled up in a messy bun',
   updo: 'hair pinned up in an updo',
   bangs: 'hair with bangs (a fringe across the forehead)',
