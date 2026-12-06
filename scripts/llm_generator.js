@@ -35,9 +35,19 @@ let BODYTYPE_NAMES = BODYTYPE_ARG ? BODYTYPE_ARG.split(',').map(s => s.trim()).f
 const MODIFIER_BODYTYPES = new Set(['busty','flat_chested','piercings','pregnant','tattoos']);
 // Appearance attributes are hardcoded radio lists in the view, not category
 // rows, so their pools live here. Drawn per prompt, like --act_random.
-const HAIR_COLOR_POOL = ['black', 'brunette', 'blonde', 'red', 'auburn', 'platinum_blonde', 'silver', 'pink', 'blue'];
+const HAIR_COLOR_POOL = ['black', 'brunette', 'blonde', 'red', 'auburn', 'platinum_blonde', 'silver', 'pink', 'blue', 'purple', 'gray', 'ombre', 'two_tone'];
 const HAIR_LENGTH_POOL = ['short', 'medium_length', 'long', 'very_long'];
-const HAIR_STYLE_POOL = ['straight', 'wavy', 'curly', 'braids'];
+const HAIR_STYLE_POOL = ['straight', 'wavy', 'curly', 'braids', 'ponytail', 'pigtails', 'messy_bun', 'updo', 'bangs', 'afro', 'locs', 'slicked_back'];
+const HAIR_STYLE_DESC = {
+  ponytail: 'hair tied back in a single ponytail',
+  pigtails: 'hair in two pigtails, one on each side of the head',
+  messy_bun: 'hair pulled up in a messy bun',
+  updo: 'hair pinned up in an updo',
+  bangs: 'hair with bangs (a fringe across the forehead)',
+  afro: 'an afro',
+  locs: 'hair in locs (dreadlocks)',
+  slicked_back: 'hair slicked back',
+};
 const FACIAL_EXPRESSION_POOL = ['moaning', 'ahegao', 'eyes_closed', 'biting_lip', 'eye_contact', 'looking_up', 'smirking', 'shy', 'pleading', 'blissful'];
 const EYE_COLOR_POOL = ['brown', 'blue', 'green', 'hazel', 'gray', 'amber', 'dark'];
 const HAIR_COLOR_RANDOM = hasFlag('--hair_color_random');
@@ -639,7 +649,7 @@ INTERRACIAL CAST (ABSOLUTE): The subjects have contrasting racial backgrounds �
   const skinToneRule        = SKIN_TONE_ARG         ? `\nSKIN TONE (ABSOLUTE): The subject has ${SKIN_TONE_ARG.replace(/_/g, ' ')} skin. Describe this skin tone explicitly — overrides any race-implied skin tone.` : '';
   const ageRule             = AGE_ARG               ? `\nAGE (ABSOLUTE): Subject is in their ${AGE_ARG.replace(/_/g, ' ')} — reflect this clearly in appearance and features.` : '';
   const hairLengthRule      = HAIR_LENGTH_ARG        ? `\nHAIR LENGTH (ABSOLUTE): Subject has ${HAIR_LENGTH_ARG.replace(/_/g, ' ')} hair — describe the length explicitly.` : '';
-  const hairStyleRule       = HAIR_STYLE_ARG         ? `\nHAIR STYLE (ABSOLUTE): Subject has ${HAIR_STYLE_ARG.replace(/_/g, ' ')} hair — describe the texture and style explicitly.` : '';
+  const hairStyleRule       = HAIR_STYLE_ARG         ? `\nHAIR STYLE (ABSOLUTE): Subject has ${HAIR_STYLE_DESC[HAIR_STYLE_ARG] || HAIR_STYLE_ARG.replace(/_/g, ' ') + ' hair'} — describe the texture and style explicitly.` : '';
   const facialHairRule      = FACIAL_HAIR_ARG        ? `\nFACIAL HAIR (ABSOLUTE): Subject has ${FACIAL_HAIR_ARG.replace(/_/g, ' ')} — describe it explicitly in the prompt.` : '';
   const userMsg = DATASET_MODE
     ? `Generate a detailed SFW photorealistic character portrait prompt for LoRA training using this skeleton:
